@@ -61,12 +61,16 @@ def generate_3d_mesh_from_image(image_path, output_dir="romp_output"):
     # 3. Load vertices into the measurer
     # Note: Vertices should be in a neutral (T-pose or A-pose) for best accuracy
 
-    vertices = torch.tensor(loaded_results['verts'])
+    betas = loaded_results['smpl_betas']
 
 
 
 
-    measurer.from_verts(verts=vertices)
+
+    measurer.from_body_model(gender='neutral',shape=betas)
+
+
+    
 
     # 4. Perform measurements
     # Get all available measurement names from the definition file
