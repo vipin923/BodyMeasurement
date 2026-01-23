@@ -7,15 +7,16 @@ from PIL import Image # pip install Pillow
 import io
 import torch
 from sympy.codegen.ast import none
-
+from pydantic import BaseModel
 from SMPL_Anthropometry.measure import MeasureBody
 from SMPL_Anthropometry.measurement_definitions import STANDARD_LABELS
 
 app = FastAPI()
 
+class Value(BaseModel):
+    new_height : str
 
-
-def generate_3d_mesh_from_image(image_path, output_dir="romp_output"):
+def generate_3d_mesh_from_image(image_path,new_height,output_dir="romp_output"):
     # 1. Initialize ROMP model
     settings = romp.main.default_settings
     settings.mode = 'image'
@@ -49,13 +50,13 @@ def generate_3d_mesh_from_image(image_path, output_dir="romp_output"):
     # Example of saving results (including mesh parameters) to a file
     results_path = os.path.join(output_dir, 'results.npz')
     np.savez(results_path, results=outputs)
-    print(f"SMPL parameters and other results saved to {results_path}")
+  
     loaded_results = np.load('romp_output/results.npz', allow_pickle=True)['results'][()]
 
 
 
 
-    print(loaded_results.keys())
+    
     measurer = MeasureBody('smpl')
 
     # 3. Load vertices into the measurer
@@ -72,20 +73,14 @@ def generate_3d_mesh_from_image(image_path, output_dir="romp_output"):
 
     
 
-    # 4. Perform measurements
-    # Get all available measurement names from the definition file
     measurement_names = measurer.all_possible_measurements
     measurer.measure(measurement_names)
 
-    # 5. Label and retrieve results
-    measurer.label_measurements(STANDARD_LABELS)
-    measurements_dict = measurer.labeled_measurements
 
+    measurer.height_normalize_measurements(new_height)
+    normalized_measurements = measurer.height_normalized_measurements
 
-    # Print results (example: 'waist_circumference', 'arm_length')
-    for name, value in measurements_dict.items():
-        return f"{name}: {value:.2f} cm"
-    return none
+    return normalized_measurements
     # Example: Accessing a specific measurement
 
     # To directly export to standard 3D file format (e.g., .obj or .glb)
@@ -99,7 +94,7 @@ def generate_3d_mesh_from_image(image_path, output_dir="romp_output"):
     # external library (like Open3D or Pyrender) to construct and save the mesh.
 
 @app.post("/body-measurement")
-async def upload_image(file: UploadFile = File(...)):
+async def upload_image(data:Value,file: UploadFile = File(...)):
     # Read the image file content
     image_bytes = await file.read()
 
@@ -110,7 +105,7 @@ async def upload_image(file: UploadFile = File(...)):
     # image.save(f"uploaded_{file.filename}") # Save to disk
 
     # Example: Get image format and size
-    image_result = generate_3d_mesh_from_image(image)
+    image_result = generate_3d_mesh_from_image(image,data.new_height)
     return image_result
 
 
